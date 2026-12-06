@@ -1,7 +1,9 @@
 import requests, json
 H={"User-Agent":"Mozilla/5.0 dati-comuni/1.0"}
 for q in ['mobile','5G','4G','copertura','radiomobile','LTE']:
-    r=requests.get("https://geo.agcom.it/arcgis/sharing/rest/search",params={"q":q,"f":"json","num":40},headers=H,timeout=60).json()
+    rr=requests.get("https://geo.agcom.it/arcgis/sharing/rest/search",params={"q":q,"f":"json","num":40},headers=H,timeout=60)
+    try: r=rr.json()
+    except Exception: print("NONJSON",rr.status_code,rr.text[:300]); continue
     print("==",q,r.get("total"))
     for it in r.get("results",[])[:40]:
         print("  ",it.get("type"),"|",it.get("title")[:100],"|",it.get("id"),"|",it.get("modified"))
