@@ -133,9 +133,23 @@ def main() -> int:
             stato[f] = {"sha256": imp, "byte": len(r.content), "aggiornato": str(date.today())}
             cambiato = True
             print(f"{f}: {len(r.content) / 1e6:.1f} MB")
+    # file caricati a mano nella cartella importa/ (se il sito della fonte non risponde ai server di GitHub)
+    for p in sorted(Path("importa").glob("*")):
+        nome = p.name.removesuffix(".gz")
+        if nome in FILE and nome not in testi:
+            b = p.read_bytes()
+            b = gzip.decompress(b) if p.suffix == ".gz" else b
+            imp = hashlib.sha256(b).hexdigest()
+            testi[nome] = b.decode("utf-8-sig", errors="replace")
+            if stato.get(nome, {}).get("sha256") != imp:
+                with gzip.open(DATI / "originali" / f"{nome}.gz", "wt", encoding="utf-8") as g:
+                    g.write(testi[nome])
+                stato[nome] = {"sha256": imp, "byte": len(b), "aggiornato": str(date.today()), "origine": "importa"}
+                cambiato = True
+                print(f"{nome}: importato da importa/")
     if "PNRR_Progetti.csv" not in testi:
-        print("progetti PNRR non disponibili")
-        return 1
+        print("progetti PNRR non raggiungibili oggi: si riprova alla prossima esecuzione")
+        return 0
     if not cambiato and (DATI / "sintesi_comuni.csv").exists():
         print("fonte invariata")
         return 0

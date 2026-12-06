@@ -18,6 +18,9 @@ Il comune attuatore è riconosciuto dal codice fiscale (anagrafica SIOPE) o, in 
 
 ## Aggiornamento
 
+Il sito di Italia Domani a volte rifiuta le richieste che arrivano dai server di GitHub: in quel caso l'esecuzione termina senza errori e riprova la settimana successiva. In alternativa si può scaricare `PNRR_Progetti.csv` dal catalogo open data di Italia Domani e caricarlo nella cartella `importa/`: il workflow parte da solo e rielabora i dati.
+
+
 Workflow `pnrr.yml`, ogni lunedì (o a mano da Actions → *Run workflow*). I file vengono rielaborati solo se la fonte è cambiata.
 
 Fonte: Italia Domani - Presidenza del Consiglio dei Ministri, sistema ReGiS. Licenza CC BY 4.0.

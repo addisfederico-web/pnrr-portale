@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: "29 5 * * 1"
   workflow_dispatch:
+  push:
+    paths:
+      - "importa/**"
 
 permissions:
   contents: write
