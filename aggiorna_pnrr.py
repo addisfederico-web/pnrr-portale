@@ -35,7 +35,7 @@ FILE = ["PNRR_Progetti.csv", "PNRR_Localizzazione.csv", "PNRR_Localizzazioni.csv
 COMUNI_ISTAT = "https://www.istat.it/storage/codici-unita-amministrative/Elenco-comuni-italiani.csv"
 ENTI_SIOPE = "https://raw.githubusercontent.com/addisfederico-web/redditi-portale-immobiliare/main/dati/siope/enti_comuni.csv"
 DATI = Path("dati")
-H = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) dati-comuni/1.0", "Accept": "text/csv,*/*"}
+H = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) dati-comuni/1.0"}
 csv.field_size_limit(2**31 - 1)
 MISSIONI = {"M1": "digitalizzazione_cultura_turismo", "M2": "transizione_ecologica", "M3": "infrastrutture_mobilita",
             "M4": "istruzione_ricerca", "M5": "inclusione_coesione", "M6": "salute", "M7": "repowereu"}
