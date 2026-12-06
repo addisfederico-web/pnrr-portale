@@ -1,4 +1,4 @@
-# pnrr-portale-immobiliare
+# pnrr-portale
 
 Progetti del PNRR (Piano Nazionale di Ripresa e Resilienza) per comune, aggiornati in automatico ogni settimana da GitHub Actions.
 
