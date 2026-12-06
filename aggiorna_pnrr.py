@@ -46,6 +46,7 @@ def get(url: str, tentativi: int = 4) -> requests.Response | None:
         try:
             r = requests.get(url, headers=H, timeout=(30, 900))
             if r.status_code == 404:
+                print(f"  {url}: HTTP 404 ({r.headers.get('content-type')}, {len(r.content)} byte)")
                 return None
             if r.status_code == 200:
                 return r
