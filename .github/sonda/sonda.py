@@ -4,5 +4,5 @@ print(r.status_code,len(r.text))
 for m in re.finditer(r'<structure:Dataflow [^>]*id="([^"]+)"[^>]*>(.*?)</structure:Dataflow>',r.text,re.S):
     nomi=re.findall(r'<common:Name xml:lang="it">([^<]+)',m.group(2))
     n=" | ".join(nomi)
-    if re.search(r"infanzia|nid[oi]|permess|costruir|fabbricat|previsio|abitazion|edilizi|occupat|disoccup|lavoro",n,re.I):
+    if re.search(r"infanzia|nidi|asili|previsio|tasso di occupazione|tasso di disoccupazione|PERM_RAP|socio.educativ",n,re.I):
         print(m.group(1),"::",n[:150])
