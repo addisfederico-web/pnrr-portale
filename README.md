@@ -1,0 +1,23 @@
+# pnrr-portale-immobiliare
+
+Progetti del PNRR (Piano Nazionale di Ripresa e Resilienza) per comune, aggiornati in automatico ogni settimana da GitHub Actions.
+
+Per chi compra, affitta o investe: mostra quanti fondi arrivano sul territorio e per cosa (scuole, asili, rigenerazione urbana, mobilità, sanità, digitalizzazione), lo stato dei cantieri e le date di fine prevista.
+
+## File
+
+| File | Contenuto |
+|---|---|
+| `dati/sintesi_comuni.csv` | Per comune: numero di progetti, finanziamento PNRR e totale (euro), ripartizione per missione, progetti per stato di avanzamento |
+| `dati/progetti_comuni.csv` | Elenco dei progetti per comune: CUP, titolo, missione, soggetto attuatore, stato, importi, date previste ed effettive |
+| `dati/originali/*.csv.gz` | File open data della fonte, invariati e compressi |
+| `dati/stato.json` | Impronta e data dei file scaricati |
+
+La colonna `relazione` indica il legame con il comune: `attuatore` (il progetto è realizzato dal comune), `localizzato` (il progetto ricade nel comune, se la fonte pubblica le localizzazioni) o entrambi.
+Il comune attuatore è riconosciuto dal codice fiscale (anagrafica SIOPE) o, in mancanza, dalla denominazione "Comune di ...".
+
+## Aggiornamento
+
+Workflow `pnrr.yml`, ogni lunedì (o a mano da Actions → *Run workflow*). I file vengono rielaborati solo se la fonte è cambiata.
+
+Fonte: Italia Domani - Presidenza del Consiglio dei Ministri, sistema ReGiS. Licenza CC BY 4.0.
