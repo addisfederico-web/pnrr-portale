@@ -23,6 +23,7 @@ import re
 import sys
 import time
 import unicodedata
+import zipfile
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
@@ -33,7 +34,7 @@ BASE = "https://www.italiadomani.gov.it/content/dam/sogei-ng/opendata/"
 FILE = ["PNRR_Progetti.csv", "PNRR_Localizzazione.csv", "PNRR_Localizzazioni.csv", "PNRR_Soggetti.csv",
         "PNRR_Gare.csv", "PNRR_Indicatori.csv", "PNRR_Finanziamenti.csv"]
 COMUNI_ISTAT = "https://www.istat.it/storage/codici-unita-amministrative/Elenco-comuni-italiani.csv"
-ENTI_SIOPE = "https://raw.githubusercontent.com/addisfederico-web/redditi-portale-immobiliare/main/dati/siope/enti_comuni.csv"
+ANAGRAFICHE_SIOPE = "https://www.siope.it/documenti/siope2/open/last/SIOPE_ANAGRAFICHE.zip"
 DATI = Path("dati")
 H = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) dati-comuni/1.0"}
 csv.field_size_limit(2**31 - 1)
@@ -93,11 +94,20 @@ def comuni() -> tuple[dict, dict, dict]:
                 nomi[ist] = x[6]
                 for n in x[6].split("/"):
                     per_nome[norm(n)].append(ist)
-    r = get(ENTI_SIOPE, 2)
+    r = get(ANAGRAFICHE_SIOPE, 2)
     if r is not None:
-        for x in csv.DictReader(io.StringIO(r.text)):
-            if x["codice_istat"] in nomi and x["codice_fiscale"]:
-                per_cf[x["codice_fiscale"].strip()] = x["codice_istat"]
+        z = zipfile.ZipFile(io.BytesIO(r.content))
+        nome = next(n for n in z.namelist() if n.upper().startswith("ANAG_ENTI_SIOPE") and n.lower().endswith(".csv"))
+        with z.open(nome) as fh:
+            for x in csv.reader(io.TextIOWrapper(fh, encoding="latin-1", newline="")):
+                if len(x) != 9:
+                    continue
+                cf, com, prov, tipo = x[3].strip(), x[5].strip(), x[6].strip(), x[8].strip()
+                if tipo.upper() != "COMUNE" or not com.isdigit() or not prov.isdigit() or not cf:
+                    continue
+                ist = prov.zfill(3) + com.zfill(3)
+                if ist in nomi:
+                    per_cf[cf] = ist
     print(f"comuni: {len(nomi)}, codici fiscali: {len(per_cf)}")
     return per_cf, per_nome, nomi
 
