@@ -18,7 +18,7 @@ Il comune attuatore è riconosciuto dal codice fiscale (anagrafica SIOPE) o, in 
 
 ## Aggiornamento
 
-Il sito di Italia Domani a volte rifiuta le richieste che arrivano dai server di GitHub: in quel caso l'esecuzione termina senza errori e riprova la settimana successiva. In alternativa si può scaricare `PNRR_Progetti.csv` dal catalogo open data di Italia Domani e caricarlo nella cartella `importa/`: il workflow parte da solo e rielabora i dati.
+Il sito di Italia Domani rifiuta le richieste che arrivano dai server di GitHub: in quel caso lo script scarica i file tramite un proxy pubblico italiano (elenchi aggiornati di proxifly e proxyscrape; il collegamento resta HTTPS con verifica del certificato, quindi il proxy non può leggere né modificare i dati). Se nessun proxy funziona l'esecuzione termina senza errori e riprova la settimana successiva. In alternativa si può scaricare `PNRR_Progetti.csv` dal catalogo open data di Italia Domani e caricarlo nella cartella `importa/`: il workflow parte da solo e rielabora i dati.
 
 
 Workflow `pnrr.yml`, ogni lunedì (o a mano da Actions → *Run workflow*). I file vengono rielaborati solo se la fonte è cambiata.

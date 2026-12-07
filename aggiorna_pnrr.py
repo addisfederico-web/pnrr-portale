@@ -42,6 +42,70 @@ MISSIONI = {"M1": "digitalizzazione_cultura_turismo", "M2": "transizione_ecologi
             "M4": "istruzione_ricerca", "M5": "inclusione_coesione", "M6": "salute", "M7": "repowereu"}
 
 
+# Italia Domani rifiuta i collegamenti dai server di GitHub (HTTP 403): in quel caso si passa da un proxy
+# pubblico italiano. Il traffico resta HTTPS con verifica del certificato: il proxy fa solo da tunnel cifrato
+# e non può leggere né alterare i file.
+PROXY_IT_PROXIFLY = "https://cdn.jsdelivr.net/gh/proxifly/free-proxy-list@main/proxies/countries/IT/data.txt"
+PROXY_IT_LIVE = ("https://api.proxyscrape.com/v4/free-proxy-list/get?request=display_proxies&proxy_format=protocolipport"
+                 "&format=text&country=it&timeout=10000")
+PROXY_IT = "https://raw.githubusercontent.com/proxyscrape/free-proxy-list/main/proxies/countries/it/data.json"
+MAX_PROXY_DA_PROVARE = 120
+MAX_SECONDI_FILE = 15 * 60  # oltre, il proxy è troppo lento: se ne prova un altro
+
+sessione = requests.Session()  # solo per Italia Domani
+sessione.headers.update(H)
+_proxy: list[str] | None = None  # elenco dei proxy italiani, caricato al primo bisogno
+_prossimo = 0
+
+
+def raggiungibile(timeout=(6, 20)) -> bool:
+    try:
+        with sessione.get(BASE + FILE[0], stream=True, timeout=timeout) as r:
+            return r.status_code == 200 and len(next(r.iter_content(4096), b"")) > 0
+    except requests.RequestException:
+        return False
+
+
+def elenco_proxy() -> list[str]:
+    elenco = []
+    for fonte in (PROXY_IT_PROXIFLY, PROXY_IT_LIVE):  # proxifly (aggiornato di continuo), proxyscrape in tempo reale
+        try:
+            elenco += [r.strip() for r in requests.get(fonte, timeout=60).text.split() if "://" in r]
+        except requests.RequestException as e:
+            print(f"Elenco proxy non disponibile ({fonte}): {e}")
+    try:  # copia su GitHub con affidabilità e latenza
+        statico = [p for p in requests.get(PROXY_IT, timeout=60).json() if p.get("country_code", "").upper() == "IT"]
+        statico.sort(key=lambda p: (-(p.get("uptime_percent") or 0), p.get("latency_ms") or 9999))
+        elenco += [f"{p['protocol']}://{p['ip']}:{p['port']}" for p in statico]
+    except (requests.RequestException, ValueError) as e:
+        print(f"Elenco proxy su GitHub non disponibile: {e}")
+    visti = set()
+    return [u.replace("socks5://", "socks5h://") for u in elenco if not (u in visti or visti.add(u))]
+
+
+def trova_proxy() -> bool:
+    """Passa al primo proxy italiano (dopo quelli già provati) da cui Italia Domani risponde."""
+    global _proxy, _prossimo
+    if _proxy is None:
+        sessione.proxies = {}
+        if raggiungibile():
+            print("Italia Domani raggiungibile direttamente")
+            _proxy = []
+            return True
+        _proxy = elenco_proxy()
+        print(f"{len(_proxy)} proxy italiani nell'elenco, ne provo al massimo {MAX_PROXY_DA_PROVARE}")
+    while _prossimo < min(len(_proxy), MAX_PROXY_DA_PROVARE):
+        url = _proxy[_prossimo]
+        _prossimo += 1
+        sessione.proxies = {"http": url, "https": url}
+        if raggiungibile():
+            print(f"Uso il proxy {url}")
+            return True
+    sessione.proxies = {}
+    print("Nessun proxy italiano funzionante")
+    return False
+
+
 def get(url: str, tentativi: int = 4) -> requests.Response | None:
     for i in range(tentativi):
         try:
@@ -55,6 +119,33 @@ def get(url: str, tentativi: int = 4) -> requests.Response | None:
         except requests.RequestException as e:
             print(f"  {url}: {e}")
         time.sleep(15 * (i + 1))
+    return None
+
+
+def get_italiadomani(url: str) -> requests.Response | None:
+    """Scarica un file di Italia Domani, direttamente o tramite proxy italiano (cambia proxy se si interrompe)."""
+    if _proxy is None and not trova_proxy():
+        return None
+    for _ in range(6):
+        try:
+            r = sessione.get(url, stream=True, timeout=(30, 120))
+            if r.status_code == 404:
+                print(f"  {url}: HTTP 404")
+                return None
+            if r.status_code == 200:
+                parti, inizio = [], time.monotonic()
+                for parte in r.iter_content(1 << 20):
+                    parti.append(parte)
+                    if time.monotonic() - inizio > MAX_SECONDI_FILE:
+                        raise requests.ConnectionError(f"troppo lento ({sum(map(len, parti)) / 1e6:.0f} MB in "
+                                                       f"{MAX_SECONDI_FILE // 60} minuti)")
+                r._content = b"".join(parti)
+                return r
+            print(f"  {url}: HTTP {r.status_code}")
+        except requests.RequestException as e:
+            print(f"  {url}: {e}")
+        if not sessione.proxies or not trova_proxy():
+            return None
     return None
 
 
@@ -132,7 +223,7 @@ def main() -> int:
     stato = json.loads(stato_p.read_text()) if stato_p.exists() else {}
     testi, cambiato = {}, False
     for f in FILE:
-        r = get(BASE + f, 3 if f == FILE[0] else 1)
+        r = get_italiadomani(BASE + f)
         if r is None or len(r.content) < 1000:
             continue
         imp = hashlib.sha256(r.content).hexdigest()
