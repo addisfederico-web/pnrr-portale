@@ -124,7 +124,9 @@ def get(url: str, tentativi: int = 4) -> requests.Response | None:
 
 def get_italiadomani(url: str) -> requests.Response | None:
     """Scarica un file di Italia Domani, direttamente o tramite proxy italiano (cambia proxy se si interrompe)."""
-    if _proxy is None and not trova_proxy():
+    if _proxy is None:
+        trova_proxy()
+    if _proxy and not sessione.proxies:  # né diretto né tramite proxy: inutile insistere con gli altri file
         return None
     for _ in range(6):
         try:
