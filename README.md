@@ -8,8 +8,8 @@ Per chi compra, affitta o investe: mostra quanti fondi arrivano sul territorio e
 
 | File | Contenuto |
 |---|---|
-| `dati/sintesi_comuni.csv` | Per comune: numero di progetti, finanziamento PNRR e totale (euro), ripartizione per missione, progetti per stato di avanzamento |
-| `dati/progetti_comuni.csv` | Elenco dei progetti per comune: CUP, titolo, missione, soggetto attuatore, stato, importi, date previste ed effettive |
+| `dati/sintesi_comuni.csv` | Per comune: numero di progetti, finanziamento PNRR e totale (euro), ripartizione per missione, progetti per stato di avanzamento. Gli importi dei progetti localizzati in più comuni sono ripartiti secondo la percentuale di localizzazione pubblicata da Italia Domani |
+| `dati/progetti_comuni.csv.gz` | Elenco dei progetti per comune (compresso): CUP, codice locale del progetto, titolo, missione, soggetto attuatore, stato, importi, date previste ed effettive, quota di localizzazione nel comune |
 | `dati/originali/*.csv.gz` | File open data della fonte, invariati e compressi |
 | `dati/stato.json` | Impronta e data dei file scaricati |
 

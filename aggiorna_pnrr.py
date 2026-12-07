@@ -8,7 +8,7 @@ li conserva compressi e costruisce le tabelle per comune:
 
 Uscite:
   dati/originali/<file>.csv.gz       file della fonte, invariati
-  dati/progetti_comuni.csv           un progetto per riga con il codice Istat del comune
+  dati/progetti_comuni.csv.gz        un progetto per riga con il codice Istat del comune (compresso)
   dati/sintesi_comuni.csv            per comune: numero progetti, finanziamento PNRR e totale,
                                      ripartizione per missione e per stato di avanzamento
 """
@@ -50,7 +50,7 @@ PROXY_IT_LIVE = ("https://api.proxyscrape.com/v4/free-proxy-list/get?request=dis
                  "&format=text&country=it&timeout=10000")
 PROXY_IT = "https://raw.githubusercontent.com/proxyscrape/free-proxy-list/main/proxies/countries/it/data.json"
 MAX_PROXY_DA_PROVARE = 120
-VERSIONE_ELABORAZIONE = 2  # da aumentare quando cambia il modo di costruire le tabelle
+VERSIONE_ELABORAZIONE = 3  # da aumentare quando cambia il modo di costruire le tabelle
 MAX_SECONDI_FILE = 15 * 60  # oltre, il proxy è troppo lento: se ne prova un altro
 
 sessione = requests.Session()  # solo per Italia Domani
@@ -267,7 +267,9 @@ def main() -> int:
     per_cf, per_nome, nomi = comuni()
     progetti = leggi(testi["PNRR_Progetti.csv"])
     # localizzazioni (se pubblicate): CUP -> comuni
-    loc = defaultdict(set)
+    # chiave: (CUP, codice locale progetto) -> {comune: percentuale di localizzazione}
+    # (un CUP può raggruppare centinaia di progetti, ciascuno localizzato in comuni diversi)
+    loc = defaultdict(dict)
     for f in ("PNRR_Localizzazione.csv", "PNRR_Localizzazioni.csv"):
         if f not in testi:
             continue
@@ -275,6 +277,8 @@ def main() -> int:
         if not righe:
             continue
         k_cup = next((k for k in righe[0] if k and k.strip().upper() == "CUP"), None)
+        k_loc = next((k for k in righe[0] if k and k.strip().lower() == "codice locale progetto"), None)
+        k_pct = next((k for k in righe[0] if k and re.search(r"percentuale", k, re.I)), None)
         k_com = next((k for k in righe[0] if k and re.search(r"comune", k, re.I) and re.search(r"cod|istat", k, re.I)), None)
         k_nom = next((k for k in righe[0] if k and re.search(r"descrizione comune|denominazione comune", k, re.I)), None) \
             or next((k for k in righe[0] if k and re.search(r"comune", k, re.I) and not re.search(r"cod", k, re.I)), None)
@@ -294,40 +298,52 @@ def main() -> int:
                 c = per_nome.get(norm(x.get(k_nom, "")))
                 ist = c[0] if c and len(c) == 1 else ""
             if cup and ist in nomi:
-                loc[cup].add(ist)
+                pct = num(x.get(k_pct)) if k_pct else 0.0
+                chiave = (cup, (x.get(k_loc) or "").strip() if k_loc else "")
+                loc[chiave][ist] = loc[chiave].get(ist, 0.0) + pct
     colonne = ["codice_istat", "comune", "relazione", "cup", "titolo", "missione", "componente", "misura",
                "soggetto_attuatore", "stato_avanzamento", "finanziamento_pnrr", "finanziamento_totale",
-               "data_inizio_prevista", "data_fine_prevista", "data_fine_effettiva", "settore", "natura"]
+               "data_inizio_prevista", "data_fine_prevista", "data_fine_effettiva", "settore", "natura",
+               "codice_locale_progetto", "quota_localizzazione"]
     uscita, sint = [], defaultdict(lambda: defaultdict(float))
     for p in progetti:
         cup = (p.get("CUP") or "").strip()
         att = comune_attuatore((p.get("Codice Fiscale Soggetto Attuatore") or "").strip(), p.get("Soggetto Attuatore", ""), per_cf, per_nome)
-        legami = {}
-        for ist in loc.get(cup, ()):
-            legami[ist] = "localizzato"
+        cod_loc = (p.get("Codice Locale Progetto") or "").strip()
+        posti = loc.get((cup, cod_loc)) or loc.get((cup, "")) or {}
+        tot_pct = sum(posti.values())
+        # quota del progetto attribuita a ogni comune: percentuale di localizzazione pubblicata
+        # (riportata a 100 se la somma non torna; in parti uguali se manca); il solo attuatore ha quota 1
+        quote = {ist: (v / tot_pct if tot_pct > 0 else 1 / len(posti)) for ist, v in posti.items()}
+        legami = {ist: "localizzato" for ist in posti}
         if att:
             legami[att] = "attuatore" if att not in legami else "attuatore_e_localizzato"
+            if not posti:
+                quote[att] = 1.0
         f_pnrr, f_tot = num(p.get("Finanziamento PNRR")), num(p.get("Finanziamento Totale"))
         for ist, rel in legami.items():
+            q = quote.get(ist, 0.0)
             uscita.append([ist, nomi.get(ist, ""), rel, cup, (p.get("Titolo Progetto") or "").strip()[:300],
                            p.get("Missione", ""), p.get("Componente", ""), p.get("Codice Univoco Misura", ""),
                            (p.get("Soggetto Attuatore") or "").strip(), p.get("Stato Avanzamento Progetto", ""),
                            f"{f_pnrr:.2f}", f"{f_tot:.2f}", p.get("Data Inizio Progetto Prevista", ""),
                            p.get("Data Fine Progetto Prevista", ""), p.get("Data Fine Progetto Effettiva", ""),
-                           p.get("CUP Descrizione Settore", ""), p.get("CUP Descrizione Natura", "")])
+                           p.get("CUP Descrizione Settore", ""), p.get("CUP Descrizione Natura", ""),
+                           cod_loc, f"{q:.4f}"])
             s = sint[ist]
             s["progetti"] += 1
-            s["finanziamento_pnrr"] += f_pnrr
-            s["finanziamento_totale"] += f_tot
+            s["finanziamento_pnrr"] += f_pnrr * q
+            s["finanziamento_totale"] += f_tot * q
             s["progetti_attuati_dal_comune"] += rel.startswith("attuatore")
             m = MISSIONI.get((p.get("Missione") or "").strip()[:2])
             if m:
-                s[f"pnrr_{m}"] += f_pnrr
+                s[f"pnrr_{m}"] += f_pnrr * q
             st = norm(p.get("Stato Avanzamento Progetto", "")).lower().replace(" ", "_")
             if st:
                 s[f"progetti_{st}"] += 1
     uscita.sort(key=lambda x: (x[0], -float(x[10])))
-    with (DATI / "progetti_comuni.csv").open("w", newline="", encoding="utf-8") as f:
+    (DATI / "progetti_comuni.csv").unlink(missing_ok=True)  # sostituito dalla versione compressa (oltre 100 MB)
+    with gzip.open(DATI / "progetti_comuni.csv.gz", "wt", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(colonne)
         w.writerows(uscita)
