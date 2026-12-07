@@ -1,0 +1,29 @@
+{
+ "PNRR_Progetti.csv": {
+  "sha256": "0954c0fadd25d37cd99e143e025c5fd2514d5123af694dd581d1b00e69e784f1",
+  "byte": 317081316,
+  "aggiornato": "2026-12-07"
+ },
+ "PNRR_Localizzazione.csv": {
+  "sha256": "0fae9b0252b7e0949d0c11d374c3113178c096da1077462810971a0eac07bbcd",
+  "byte": 65665493,
+  "aggiornato": "2026-12-07"
+ },
+ "PNRR_Soggetti.csv": {
+  "sha256": "be878f80b8b3e2f43d694ec75d11d31522a71379c06beb373b6ee0d4abfd896d",
+  "byte": 674298428,
+  "aggiornato": "2026-12-07"
+ },
+ "PNRR_Gare.csv": {
+  "sha256": "1154c0796958cb36a7b64addb850eb2812b118ba8a5f8a0b22c32f56be7f8525",
+  "byte": 111336940,
+  "aggiornato": "2026-12-07"
+ },
+ "elaborazione": {
+  "progetti_fonte": 291398,
+  "righe_comuni": 87676,
+  "comuni": 7880,
+  "con_localizzazioni": false,
+  "aggiornato": "2026-12-07"
+ }
+}
