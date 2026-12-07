@@ -50,6 +50,7 @@ PROXY_IT_LIVE = ("https://api.proxyscrape.com/v4/free-proxy-list/get?request=dis
                  "&format=text&country=it&timeout=10000")
 PROXY_IT = "https://raw.githubusercontent.com/proxyscrape/free-proxy-list/main/proxies/countries/it/data.json"
 MAX_PROXY_DA_PROVARE = 120
+VERSIONE_ELABORAZIONE = 2  # da aumentare quando cambia il modo di costruire le tabelle
 MAX_SECONDI_FILE = 15 * 60  # oltre, il proxy è troppo lento: se ne prova un altro
 
 sessione = requests.Session()  # solo per Italia Domani
@@ -250,6 +251,13 @@ def main() -> int:
                 stato[nome] = {"sha256": imp, "byte": len(b), "aggiornato": str(date.today()), "origine": "importa"}
                 cambiato = True
                 print(f"{nome}: importato da importa/")
+    # se l'elaborazione è cambiata, si rielaborano i file già conservati anche senza scaricarli di nuovo
+    if stato.get("versione_elaborazione") != VERSIONE_ELABORAZIONE:
+        for p in sorted((DATI / "originali").glob("*.csv.gz")):
+            nome = p.name.removesuffix(".gz")
+            if nome in FILE and nome not in testi:
+                testi[nome] = gzip.decompress(p.read_bytes()).decode("utf-8-sig", errors="replace")
+        cambiato = True
     if "PNRR_Progetti.csv" not in testi:
         print("progetti PNRR non raggiungibili oggi: si riprova alla prossima esecuzione")
         return 0
@@ -268,12 +276,20 @@ def main() -> int:
             continue
         k_cup = next((k for k in righe[0] if k and k.strip().upper() == "CUP"), None)
         k_com = next((k for k in righe[0] if k and re.search(r"comune", k, re.I) and re.search(r"cod|istat", k, re.I)), None)
-        k_nom = next((k for k in righe[0] if k and re.search(r"comune", k, re.I) and not re.search(r"cod", k, re.I)), None)
+        k_nom = next((k for k in righe[0] if k and re.search(r"descrizione comune|denominazione comune", k, re.I)), None) \
+            or next((k for k in righe[0] if k and re.search(r"comune", k, re.I) and not re.search(r"cod", k, re.I)), None)
+        # Italia Domani: "Provincia" e "Comune" sono i codici Istat a 3 cifre (codice comune = provincia + comune)
+        k_prov = next((k for k in righe[0] if k and k.strip().lower() == "provincia"), None)
+        k_cprog = next((k for k in righe[0] if k and k.strip().lower() == "comune"), None)
         print(f"{f}: colonne {list(righe[0])[:30]}")
         for x in righe:
             cup = (x.get(k_cup) or "").strip() if k_cup else ""
             ist = re.sub(r"\D", "", x.get(k_com) or "") if k_com else ""
             ist = ist.zfill(6) if ist else ""
+            if not ist and k_prov and k_cprog:
+                pr, cm = (x.get(k_prov) or "").strip(), (x.get(k_cprog) or "").strip()
+                if pr.isdigit() and cm.isdigit():
+                    ist = pr.zfill(3) + cm.zfill(3)
             if ist not in nomi and k_nom:
                 c = per_nome.get(norm(x.get(k_nom, "")))
                 ist = c[0] if c and len(c) == 1 else ""
@@ -326,6 +342,7 @@ def main() -> int:
                                                     else int(sint[ist].get(k, 0)) for k in chiavi])
     stato["elaborazione"] = {"progetti_fonte": len(progetti), "righe_comuni": len(uscita), "comuni": len(sint),
                              "con_localizzazioni": bool(loc), "aggiornato": str(date.today())}
+    stato["versione_elaborazione"] = VERSIONE_ELABORAZIONE
     stato_p.write_text(json.dumps(stato, indent=1, ensure_ascii=False))
     print(f"progetti: {len(progetti)}, righe per comune: {len(uscita)}, comuni: {len(sint)}, localizzazioni: {len(loc)}")
     return 0
