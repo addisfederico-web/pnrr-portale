@@ -21,9 +21,10 @@
  },
  "elaborazione": {
   "progetti_fonte": 291398,
-  "righe_comuni": 87676,
-  "comuni": 7880,
-  "con_localizzazioni": false,
+  "righe_comuni": 335450,
+  "comuni": 7896,
+  "con_localizzazioni": true,
   "aggiornato": "2026-12-07"
- }
+ },
+ "versione_elaborazione": 3
 }
